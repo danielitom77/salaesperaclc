@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Turnos Integrado - CESFAM Los Cerros</title>
+    
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    
+    <style>
+        /* ==========================================================================
+           1. ESTILOS BASE Y VARIABLES GLOBALES
+           ========================================================================== */
+        body {
+            font-family: 'Geneva', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: color 0.5s ease;
+            background-image: url('fondocesfam.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            background-color: #669bb9; /* Color de respaldo */
+        }
+
+        body.modo-admin, body.modo-form, body.modo-tv { color: #333; }
+        body.modo-tv { overflow: hidden; }
+
+        /* Ocultar elementos por defecto */
+        #btn-admin, #btn-form, #btn-profesional-panel, #btn-soporte, #btn-tutoriales, #btn-configuracion { display: none; }
+        .vista-sistema { display: none; width: 100%; flex-direction: column; align-items: center; }
+
+        /* ==========================================================================
+           2. COMPONENTES GLOBALES (Navegación, Botones, Modales, Tarjetas)
+           ========================================================================== */
+        /* --- Menú Superior (Navegación) --- */
+        .top-banner {
+            width: fit-content;
+            margin: 25px auto;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            padding: 12px 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            z-index: 1000;
+            position: relative;
+        }
+
+        .banner-btn {
+            background-color: rgba(255, 255, 255, 0.75);
+            color: #003b73;
+            border: none;
+            padding: 10px 18px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .banner-btn:hover { background-color: #ffffff; color: #005b9f; transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1); }
+        .banner-btn.activo { background-color: #005b9f; color: #ffffff; box-shadow: 0 4px 12px rgba(0, 91, 159, 0.4); }
+        .btn-salir { background-color: rgba(211, 47, 47, 0.85); color: white; }
+        .btn-salir:hover { background-color: #d32f2f; color: white; }
+
+        /* --- Tarjetas Divididas (Layout Principal) --- */
+        .split-card-container {
+            width: 900px;
+            max-width: 95%;
+            min-height: 480px;
+            background-color: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            display: flex;
+            overflow: hidden;
+            margin-top: 5vh;
+        }
+
+        .card-left {
+            width: 45%; background-color: #ffffff; padding: 40px; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: #005b9f; text-align: center; position: relative;
+        }
+        .card-left h2 { margin: 0; font-size: 1.8rem; letter-spacing: 1px; text-transform: uppercase; }
+        .card-left p { margin-top: 15px; font-size: 0.95rem; opacity: 0.9; line-height: 1.5; color: #475569; }
+
+        .card-right {
+            width: 55%; background: linear-gradient(135deg, #4da4d6, #005b9f); padding: 50px 40px;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+        .card-right h3 { color: #ffffff; font-size: 1.8rem; margin-top: 0; margin-bottom: 30px; text-align: center; }
+
+        /* --- Formularios y Botones de Acción --- */
+        .modern-input-group { margin-bottom: 25px; width: 100%; position: relative; }
+        .modern-input-group label { display: block; font-size: 0.85rem; color: #e0f2fe; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .modern-input { width: 100%; border: none; border-bottom: 2px solid rgba(255, 255, 255, 0.4); padding: 8px 0; font-size: 1.1rem; color: #ffffff; outline: none; transition: border-color 0.3s; background: transparent; box-sizing: border-box; }
+        .modern-input:focus { border-bottom: 2px solid #ffffff; }
+        .modern-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+        select.modern-input option { color: #333; background: #fff; }
+
+        .modern-btn {
+            width: 100%; background-color: #ffffff; color: #005b9f; border: none; padding: 14px; border-radius: 10px; font-size: 1.1rem; font-weight: 700;
+            cursor: pointer; transition: transform 0.2s, background-color 0.3s, box-shadow 0.2s; margin-top: 10px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        .modern-btn:hover { background-color: #f0f9ff; transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3); }
+        .modern-btn:active { transform: translateY(0); }
+
+        .btn-row { display: flex; gap: 12px; margin-top: 10px; }
+        .btn-row .modern-btn { margin-top: 0; flex: 1; }
+        .btn-rojo { background-color: #e53935; color: white; box-shadow: 0 4px 10px rgba(229, 57, 53, 0.3); }
+        .btn-rojo:hover { background-color: #c62828; color: white;}
+        .btn-verde { background-color: #43a047; color: white; box-shadow: 0 4px 10px rgba(67, 160, 71, 0.3); }
+        .btn-verde:hover { background-color: #2e7d32; color: white;}
+        .btn-lila { background-color: #ab47bc; color: white; box-shadow: 0 4px 10px rgba(171, 71, 188, 0.3); }
+        .btn-lila:hover { background-color: #6a1b9a; color: white;}
+
+        .btn-atras { background-color: #f0f2f5; color: #005b9f; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px; margin-right: 15px; }
+        .btn-atras:hover { background-color: #005b9f; color: #ffffff; border-color: #005b9f; transform: translateX(-3px); box-shadow: 0 4px 10px rgba(0, 91, 159, 0.2); }
+        .btn-atras-blanco { background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); }
+        .btn-atras-blanco:hover { background: #ffffff; color: #005b9f; border-color: #ffffff; }
+
+        /* --- Modal de Alertas --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 9999; opacity: 0; transition: opacity 0.3s ease; }
+        .modal-content { background: #ffffff; padding: 40px; border-radius: 20px; text-align: center; max-width: 400px; width: 90%; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3); transform: scale(0.8); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-overlay.activo { opacity: 1; display: flex; }
+        .modal-overlay.activo .modal-content { transform: scale(1); }
+        .modal-icon { font-size: 3rem; margin-bottom: 15px; }
+        .modal-title { color: #0f4c81; margin: 0 0 10px 0; font-size: 1.5rem; }
+        .modal-text { color: #475569; margin-bottom: 25px; line-height: 1.5; }
+        .shake-animation { animation: shake 0.4s ease-in-out; }
+        @keyframes shake { 0%, 100% { transform: scale(1) translateX(0); } 25% { transform: scale(1) translateX(-10px); } 75% { transform: scale(1) translateX(10px); } }
+
+        /* ==========================================================================
+           3. ESTILOS ESPECÍFICOS DE MÓDULOS (VISTAS)
+           ========================================================================== */
+        
+        /* --- Módulo Login --- */
+        #vista-login { min-height: 80vh; flex-direction: row; justify-content: flex-end; padding-right: 5%; box-sizing: border-box; }
+        #vista-login .split-card-container { margin-top: 0; }
+        .login-tabs { display: flex; background-color: rgba(0, 0, 0, 0.2); border-radius: 12px; padding: 5px; margin-bottom: 30px; gap: 5px; }
+        .login-tab { flex: 1; padding: 10px 5px; border: none; background: transparent; color: rgba(255, 255, 255, 0.7); font-size: 0.95rem; font-weight: 600; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .login-tab:hover { color: #ffffff; }
+        .login-tab.activo { background-color: #ffffff; color: #005b9f; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+        .btn-ojito { position: absolute; right: 0; top: 28px; background: none; border: none; font-size: 1.2rem; cursor: pointer; opacity: 0.6; transition: opacity 0.2s; }
+        .btn-ojito:hover { opacity: 1; }
+
+        /* --- Módulo Clínico (Profesionales) --- */
+        .agenda-item { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); padding: 15px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s; }
+        .agenda-item:hover { background: rgba(255, 255, 255, 0.2); transform: translateX(5px); }
+        .agenda-info { display: flex; flex-direction: column; gap: 6px; }
+        .agenda-hora { font-weight: bold; color: #e0f2fe; font-size: 0.9rem; }
+        .agenda-nombre { color: white; font-size: 1.2rem; font-weight: 600; }
+        .agenda-tipo { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+        .tipo-morbi { background: #e53935; color: white; box-shadow: 0 2px 5px rgba(229, 57, 53, 0.4); }
+        .tipo-control { background: #43a047; color: white; box-shadow: 0 2px 5px rgba(67, 160, 71, 0.4); }
+        .btn-llamar-box { background: #ffffff; color: #005b9f; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 5px; }
+        .btn-llamar-box:hover { transform: scale(1.05); box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+        /* --- Módulo Base de Datos (Iframe) --- */
+        .iframe-container { display: flex; width: 90%; height: 78vh; margin-top: 3vh; justify-content: center; }
+        .iframe-box { width: 100%; max-width: 1200px; background: #ffffff; border-radius: 20px; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); display: flex; flex-direction: column; }
+        iframe { width: 100%; height: 100%; border: 2px solid #f0f2f5; border-radius: 12px; }
+
+        /* --- Módulo Smart TV (Sala de Espera) --- */
+        body.modo-tv { justify-content: center; }
+        body.modo-tv .top-banner { position: absolute; top: 0; left: 0; transform: translateY(-100%); opacity: 0; transition: transform 0.4s ease, opacity 0.4s ease; }
+        body.modo-tv .top-banner:hover { transform: translateY(0); opacity: 1; }
+        body.modo-tv .top-banner::after { content: ''; position: absolute; bottom: -30px; left: 0; width: 100%; height: 30px; }
+
+        .tv-container { width: 100vw; max-width: 100%; height: 100vh; background-color: #f0f2f5; display: flex; flex-direction: column; color: #333; }
+        .tv-header { display: flex; justify-content: space-between; align-items: center; background-color: #ffffff; padding: 15px 30px; height: 90px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 10; }
+        .tv-header-left { display: flex; align-items: center; gap: 15px; color: #888; }
+        .tv-header-left h1 { font-size: 24px; font-weight: 600; letter-spacing: 1px; color:#333; margin:0;}
+        .tv-header-left .powered { font-size: 10px; border-left: 1px solid #ccc; padding-left: 10px; }
+        .tv-header-center { display: flex; align-items: center; gap: 10px; color: #005b9f; }
+        .logo-img { height: 90px; width: auto; object-fit: contain; margin-right: 5px; }
+        .tv-header-center h2 { font-size: 22px; font-weight: 600; margin:0;}
+        .tv-header-right { display: flex; align-items: center; gap: 10px; color: #333; }
+        .icono-reloj-img { width: 90px; height: 80px; object-fit: contain; opacity: 0.8; }
+        .datetime { display: flex; flex-direction: column; align-items: flex-end;}
+        .datetime .time { font-size: 30px; font-weight: bold; }
+        .datetime .date { font-size: 14px; color: #666; }
+        
+        .tv-main-content { display: flex; flex-direction: column; flex: 1; padding: 20px 40px; gap: 25px; background-color: #f0f2f5; }
+        .titulo-sala { text-align: center; font-size: 2.8rem; color: #003b73; margin: 0; text-transform: uppercase; letter-spacing: 4px; font-weight: 900; }
+        
+        .panel-actual { display: flex; flex-direction: column; border-radius: 15px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2); height: 35vh; }
+        .panel-actual-header { background-color: #005b9f; color: white; font-size: 26px; font-weight: bold; display: flex; padding: 15px 0; }
+        .panel-actual-header span { flex: 1; text-align: center; }
+        .current-display { display: flex; flex: 1; color: rgba(55, 55, 68, 0.699); }
+        .current-turno { flex: 1; display: flex; justify-content: center; align-items: center; font-size: 140px; font-weight: 900; background-color: #ffffff; color: #005b9f; transition: all 0.4s ease; }
+        .current-modulo { flex: 1; display: flex; justify-content: center; align-items: center; font-size: 110px; font-weight: bold; background-color: #ffffff; color: #005b9f; transition: all 0.4s ease; }
+        
+        .sector-rojo .current-turno, .sector-rojo .current-modulo { background: linear-gradient(135deg, #c62828 0%, #b71c1c 100%); color: #ffffff; }
+        .sector-verde .current-turno, .sector-verde .current-modulo { background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%); color: #ffffff; }
+        .sector-lila .current-turno, .sector-lila .current-modulo { background: linear-gradient(135deg, #6a1b9a 0%, #4a148c 100%); color: #ffffff; }
+        
+        .panel-historial-doble { display: flex; gap: 20px; flex: 1; }
+        .historial-columna { flex: 1; display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.9); border-radius: 15px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border: 1px solid #e0e0e0; }
+        .panel-historial-header { color: white; font-size: 22px; font-weight: bold; text-align: center; padding: 12px 0; text-transform: uppercase; letter-spacing: 2px; }
+        .historial-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; padding: 15px; flex: 1; }
+        
+        .history-card { display: flex; flex-direction: column; background: #ffffff; border: 2px solid #f0f2f5; border-radius: 10px; overflow: hidden; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .history-card-turno { flex: 1; display: flex; justify-content: center; align-items: center; font-size: 38px; font-weight: 900; color: #333; padding: 5px 0; }
+        .history-card-sector { font-size: 16px; color: white; background: #888; padding: 8px; font-weight: bold; text-transform: uppercase; }
+        
+        .animacion-nuevo-turno { animation: pulsoAtencion 1s ease-out; }
+        @keyframes pulsoAtencion { 0% { transform: scale(1); } 50% { transform: scale(1.02); filter: brightness(1.2); } 100% { transform: scale(1); } }
+        
+        .ticker-wrap { width: 100%; overflow: hidden; background-color: #003b73; color: #ffffff; padding: 18px 0; font-size: 26px; font-weight: bold; letter-spacing: 1px; box-shadow: inset 0 5px 15px rgba(0,0,0,0.3); flex-shrink: 0; }
+        .ticker { display: inline-block; white-space: nowrap; padding-left: 100%; animation: ticker-anim 35s linear infinite; }
+        .ticker-item { display: inline-block; padding: 0 40px; }
+        .ticker-item::after { content: '•'; margin-left: 40px; color: #5bc0de; }
+        .ticker-item:last-child::after { content: ''; }
+        @keyframes ticker-anim { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+    </style>
+</head>
+<body class="modo-tv" id="body-main">
+
+    <div class="top-banner">
+        <button id="btn-tv" class="banner-btn" onclick="cambiarVista('tv')">📺 Sala de Espera</button>
+        <button id="btn-admin" class="banner-btn" onclick="cambiarVista('admin')">⚙️ Panel Control</button>
+        <button id="btn-form" class="banner-btn" onclick="cambiarVista('form')">📝 Base de Datos</button>
+        <button id="btn-profesional-panel" class="banner-btn" onclick="cambiarVista('profesional')">👨‍⚕️ Panel Clínico</button>
+        <button id="btn-soporte" class="banner-btn" onclick="cambiarVista('soporte')">🎧 Soporte</button>
+        <button id="btn-tutoriales" class="banner-btn" onclick="cambiarVista('tutoriales')">📚 Tutoriales</button>
+        <button id="btn-configuracion" class="banner-btn" onclick="cambiarVista('configuracion')">🔧 Configuración</button>
+        <button id="btn-logout" class="banner-btn btn-salir" style="display: none;" onclick="cerrarSesion()">🔒 Cerrar Sesión</button>
+    </div>
+
+    <div id="vista-login" class="vista-sistema">
+        <div class="split-card-container">
+            <div class="card-left">
+                <img src="iniciologin.gif" alt="Logo Institucional" style="max-height: 120px; margin-bottom: 20px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));">
+                <h2>CESFAM Los Cerros</h2>
+                <p>Sistema Integrado de Gestión y Llamado de Turnos.</p>
+            </div>
+            <div class="card-right">
+                <h3 style="margin-bottom: 15px;">Acceso al Sistema</h3>
+                <div class="login-tabs">
+                    <button id="tab-admin" class="login-tab activo" onclick="cambiarPerfilLogin('admin')">💻 Administrativos</button>
+                    <button id="tab-profesional" class="login-tab" onclick="cambiarPerfilLogin('profesional')">👨‍⚕️ Profesionales</button>
+                    <button id="tab-superadmin" class="login-tab" onclick="cambiarPerfilLogin('superadmin')">⚙️ Admin</button>
+                </div>
+                
+                <div class="modern-input-group">
+                    <label for="login-usuario">Número de Identificación (RUT)</label>
+                    <input type="text" id="login-usuario" class="modern-input" placeholder="Ej. 191228421" autocomplete="off">
+                </div>
+                
+                <div class="modern-input-group" style="position: relative;">
+                    <label for="login-clave">Contraseña</label>
+                    <input type="password" id="login-clave" class="modern-input" placeholder="••••••••">
+                    <button type="button" class="btn-ojito" onclick="toggleClave()">👁️</button>
+                </div>
+                
+                <a href="#" onclick="solicitarRecuperacion()" style="display: block; text-align: right; color: #e0f2fe; font-size: 0.85rem; margin-bottom: 15px; text-decoration: none;">¿Olvidaste tu contraseña?</a>
+                
+                <button class="modern-btn" onclick="verificarLogin()">Ingresar</button>
+                <button class="modern-btn" style="background-color: transparent; color: #ffffff; border: 2px solid rgba(255,255,255,0.5); margin-top: 15px; box-shadow: none;" onclick="cambiarVista('tv')">📺 Ir a la Sala de Espera (Público)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-admin" class="vista-sistema">
+        <div class="split-card-container">
+            <div class="card-left">
+                <h2>Panel de Control</h2>
+                <p>Bienvenido al módulo de gestión. Por favor, asegúrate de llamar al paciente al sector correspondiente según su derivación.</p>
+                <div style="margin-top: 20px; background: rgba(0, 91, 159, 0.1); padding: 15px; border-radius: 10px; border: 1px dashed #005b9f;">
+                    <h4 style="margin: 0 0 10px 0; color: #005b9f;">📂 Cargar Base de Pacientes del Día</h4>
+                    <input type="file" id="archivo-excel" accept=".xlsx, .xls, .csv" style="font-size: 0.85rem;" onchange="leerExcel(event)">
+                    <p id="estado-excel" style="font-size: 0.8rem; color: #43a047; font-weight: bold; margin-top: 10px; display: none;">✅ Base de datos cargada: <span id="total-pacientes">0</span> pacientes.</p>
+                </div>
+                <div style="margin-top: auto;"><p style="font-size: 0.8rem; opacity: 0.7;">Conectado a la red interna</p></div>
+            </div>
+            <div class="card-right">
+                <div class="modern-input-group">
+                    <label for="nombre-admin">Administrativo/a Activo</label>
+                    <input type="text" id="nombre-admin" class="modern-input" placeholder="Cargando nombre..." readonly>
+                </div>
+                <div class="modern-input-group" style="margin-top: 10px;">
+                    <label for="numero-paciente">Nombre o Número a Llamar</label>
+                    <input type="text" id="numero-paciente" class="modern-input" placeholder="Ej. A-05 o Juan Pérez">
+                </div>
+                <label style="display: block; font-size: 0.85rem; color: #e0f2fe; margin-top: 15px; margin-bottom: 5px; font-weight: 600; text-transform: uppercase;">Enviar paciente a:</label>
+                <div class="btn-row">
+                    <button class="modern-btn btn-rojo" onclick="llamarTurnoSome('Sector Rojo', 'sector-rojo')">Rojo</button>
+                    <button class="modern-btn btn-verde" onclick="llamarTurnoSome('Sector Verde', 'sector-verde')">Verde</button>
+                    <button class="modern-btn btn-lila" onclick="llamarTurnoSome('Sector Lila', 'sector-lila')">Lila</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-profesional" class="vista-sistema">
+        <div class="split-card-container" style="width: 1000px; max-width: 95%;">
+            <div class="card-left">
+                <h2>Panel Clínico</h2>
+                <p>Bienvenido. Selecciona tu Box de atención para comenzar a llamar a tu agenda de pacientes.</p>
+                <div class="modern-input-group" style="margin-top: 20px;">
+                    <label for="profesional-nombre">Profesional Activo</label>
+                    <input type="text" id="profesional-nombre" class="modern-input" style="color: #005b9f; border-bottom: 2px solid #005b9f;" readonly>
+                </div>
+                <div class="modern-input-group" style="margin-top: 20px;">
+                    <label for="select-box">Ubicación / Box de Atención</label>
+                    <select id="select-box" class="modern-input" style="background: rgba(0, 91, 159, 0.05); color: #005b9f; border-bottom: 2px solid #005b9f; outline: none; border-top: none; border-left: none; border-right: none;">
+                        <option value="Box 1">Box 1</option>
+                        <option value="Box 2">Box 2</option>
+                        <option value="Box 3">Box 3</option>
+                        <option value="Box 4">Box 4</option>
+                        <option value="Box 5">Box 5</option>
+                        <option value="Sala IRA">Sala IRA</option>
+                        <option value="Sala ERA">Sala ERA</option>
+                        <option value="Vacunatorio">Vacunatorio</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-right" style="justify-content: flex-start; overflow-y: auto;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 10px; margin-bottom: 15px;">
+                    <h3 style="margin: 0; text-align: left;">Agenda del Día</h3>
+                </div>
+                <div id="agenda-pacientes"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-configuracion" class="vista-sistema">
+        <div class="split-card-container">
+            <div class="card-left">
+                <h2>Panel TI</h2>
+                <p>Módulo exclusivo para el Super Administrador. Aquí puedes gestionar los accesos del personal del CESFAM.</p>
+            </div>
+            <div class="card-right" style="justify-content: flex-start; overflow-y: auto;">
+                <h3 style="text-align: left; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 10px;">Solicitudes de Contraseña</h3>
+                <p style="color: #e0f2fe; font-size: 0.9rem;">Usuarios que han olvidado su clave:</p>
+                <div id="lista-solicitudes" style="width: 100%; margin-top: 15px;">
+                    <div style="background: rgba(0,0,0,0.1); padding: 15px; border-radius: 8px; color: white; text-align: center;">No hay solicitudes pendientes.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-soporte" class="vista-sistema">
+        <div class="split-card-container">
+            <div class="card-right" style="width: 100%; position: relative;">
+                <button onclick="volverAtras()" class="btn-atras btn-atras-blanco" style="position: absolute; top: 30px; left: 30px;">⬅️ Volver al Panel</button>
+                <div style="text-align: center; margin-top: 50px;">
+                    <h3>Módulo de Soporte Técnico</h3>
+                    <p>Aquí irá la información de contacto o sistema de tickets del CESFAM.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-tutoriales" class="vista-sistema">
+        <div class="split-card-container">
+            <div class="card-right" style="width: 100%; position: relative;">
+                <button onclick="volverAtras()" class="btn-atras btn-atras-blanco" style="position: absolute; top: 30px; left: 30px;">⬅️ Volver al Panel</button>
+                <div style="text-align: center; margin-top: 50px;">
+                    <h3>Módulo de Tutoriales</h3>
+                    <p>Aquí irán los manuales o videos sobre cómo usar el sistema.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-form" class="vista-sistema">
+        <div class="iframe-container">
+            <div class="iframe-box">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+                    <button onclick="volverAtras()" class="btn-atras" style="margin: 0;">⬅️ Volver al Panel</button>
+                    <h3 style="margin: 0; flex: 1; text-align: center; color: #005b9f;">Registro y Base de Datos</h3>
+                    <div style="width: 120px;"></div>
+                </div>
+                <iframe src="https://docs.google.com/spreadsheets/d/10klKziLJadsHxggLQdcEdSdEplyCpG6CeiYjCXtVJ4Q/edit?usp=sharing" frameborder="0">Cargando…</iframe>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-tv" class="vista-sistema" style="display: flex;">
+        <div class="tv-container">
+            <header class="tv-header">
+                <div class="tv-header-left">
+                    <button class="btn-atras" onclick="volverAtras()" title="Volver al Panel">⬅️ Volver</button>
+                    <h1>MI TURNO</h1>
+                    <span class="powered">Powered by Daniel <br>Adaptación CESFAM</span>
+                </div>
+                <div class="tv-header-center">
+                    <img src="logocesfam.png" alt="Logo CESFAM" class="logo-img">
+                    <h2>CESFAM Los Cerros</h2>
+                </div>
+                <div class="tv-header-right">
+                    <div class="clock-icon"><img src="reloj.png" alt="Icono Reloj" class="icono-reloj-img"></div>
+                    <div class="datetime">
+                        <div class="time" id="reloj-hora">00:00</div>
+                        <div class="date" id="reloj-fecha">Cargando...</div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="tv-main-content">
+                <h2 class="titulo-sala">Sala de Espera</h2>
+                
+                <section class="panel-actual">
+                    <div class="panel-actual-header"><span>Paciente</span><span>Sector / Box</span></div>
+                    <div class="current-display" id="turno-display">
+                        <div id="numero-turno" class="current-turno">---</div>
+                        <div id="nombre-sector" class="current-modulo">Esperando</div>
+                    </div>
+                </section>
+                
+                <section class="panel-historial-doble">
+                    <div class="historial-columna" id="columna-some">
+                        <div class="panel-historial-header" style="background-color: #005b9f;">Llamados SOME</div>
+                        <div class="historial-grid" id="contenedor-historial-some"></div>
+                    </div>
+                    <div class="historial-columna" id="columna-box">
+                        <div class="panel-historial-header" style="background-color: #00897b;">Llamados Box Clínicos</div>
+                        <div class="historial-grid" id="contenedor-historial-box"></div>
+                    </div>
+                </section>
+            </main>
+
+            <footer class="ticker-wrap">
+                <div class="ticker">
+                    <div class="ticker-item">Atención: Recuerde presentar su carnet de identidad o cita al momento de ser llamado</div>
+                    <div class="ticker-item">Evite aglomeraciones manteniendo la distancia en la sala de espera</div>
+                    <div class="ticker-item">Si presenta síntomas respiratorios, por favor utilice mascarilla</div>
+                    <div class="ticker-item">CESFAM Los Cerros cuidando su salud y la de su familia</div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <div id="custom-modal" class="modal-overlay">
+        <div class="modal-content" id="modal-box">
+            <div class="modal-icon" id="modal-icono">⚠️</div>
+            <h3 class="modal-title" id="modal-titulo">Error</h3>
+            <p class="modal-text" id="modal-mensaje">Mensaje de error.</p>
+            <button class="modern-btn btn-rojo" style="margin: 0;" onclick="cerrarModal()">Aceptar</button>
+        </div>
+    </div>
+
+    <script>
+        /* --------------------------------------------------------------------------
+           1. ESTADO DE LA APLICACIÓN Y VARIABLES GLOBALES
+           -------------------------------------------------------------------------- */
+        let estadoApp = {
+            usuarioAutenticado: false,
+            destinoPendiente: '',
+            perfilSeleccionado: 'admin' // Por defecto
+        };
+
+        let estadoTurnos = {
+            turnoActual: null,
+            historialSome: [],
+            historialBox: []
+        };
+
+        let memoriaTI = {
+            solicitudesClave: []
+        };
+
+        let baseDatosPacientes = {};
+
+        // Directorio de Usuarios (Base de datos simulada)
+        const DIRECTORIO_USUARIOS = {
+            "191228421": { nombre: "Daniel Hermosilla", clave: "1234" },
+            "2222":      { nombre: "Julie Barros", clave: "1234" },
+            "3333":      { nombre: "Recepción", clave: "1234" },
+            "156528978": { nombre: "Dra Paula Monsalve", clave: "1234" },
+            "Admin":     { nombre: "Super Administrador", clave: "1234" }
+        };
+
+        // Agenda Falsa (Demo para Médicos)
+        const AGENDA_DEMO = [
+            { hora: "08:00", nombre: "María González", tipo: "Control", claseTipo: "tipo-control" },
+            { hora: "08:20", nombre: "Pedro Sánchez", tipo: "Morbi", claseTipo: "tipo-morbi" },
+            { hora: "08:40", nombre: "Ana López", tipo: "Control", claseTipo: "tipo-control" },
+            { hora: "09:00", nombre: "Luis Martínez", tipo: "Morbi", claseTipo: "tipo-morbi" }
+        ];
+
+        /* --------------------------------------------------------------------------
+           2. INICIALIZACIÓN Y UTILIDADES GLOBALES
+           -------------------------------------------------------------------------- */
+        window.onload = function() {
+            iniciarReloj();
+            renderizarHistoriales();
+            adaptarSalaDeEsperaTV();
+            cambiarVista('login');
+        };
+
+        function iniciarReloj() {
+            const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            setInterval(() => {
+                const ahora = new Date();
+                document.getElementById('reloj-hora').textContent = ahora.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('reloj-fecha').textContent = ahora.toLocaleDateString('es-CL', opcionesFecha);
+            }, 1000);
+        }
+
+        function capitalizarTexto(texto) {
+            return texto.toLowerCase().replace(/(?:^|\s)\S/g, function(a) { return a.toUpperCase(); });
+        }
+
+        /* --------------------------------------------------------------------------
+           3. SISTEMA DE AUTENTICACIÓN Y NAVEGACIÓN
+           -------------------------------------------------------------------------- */
+        function cambiarPerfilLogin(perfil) {
+            estadoApp.perfilSeleccionado = perfil;
+            document.getElementById('tab-admin').classList.remove('activo');
+            document.getElementById('tab-profesional').classList.remove('activo');
+            document.getElementById('tab-superadmin').classList.remove('activo');
+            
+            document.getElementById('tab-' + perfil).classList.add('activo');
+            
+            document.getElementById('login-usuario').value = '';
+            document.getElementById('login-clave').value = '';
+            document.getElementById('login-usuario').focus();
+        }
+
+        function verificarLogin() {
+            const numId = document.getElementById('login-usuario').value.trim();
+            const pass = document.getElementById('login-clave').value.trim();
+            const usuarioConfig = DIRECTORIO_USUARIOS[numId];
+
+            if (usuarioConfig && usuarioConfig.clave === pass) {
+                // Login Exitoso
+                estadoApp.usuarioAutenticado = true;
+                document.getElementById('login-usuario').value = '';
+                document.getElementById('login-clave').value = '';
+
+                const nombreFormateado = capitalizarTexto(usuarioConfig.nombre);
+                document.getElementById('nombre-admin').value = nombreFormateado;
+                
+                // Mostrar botones comunes
+                document.getElementById('btn-logout').style.display = 'flex';
+                document.getElementById('btn-soporte').style.display = 'flex';
+                document.getElementById('btn-tutoriales').style.display = 'flex';
+
+                adaptarSalaDeEsperaTV();
+
+                // Distribuir permisos según perfil
+                if (estadoApp.perfilSeleccionado === 'admin') {
+                    document.getElementById('btn-admin').style.display = 'flex';
+                    document.getElementById('btn-form').style.display = 'flex';
+                    cambiarVista('admin');
+                } else if (estadoApp.perfilSeleccionado === 'profesional') {
+                    document.getElementById('btn-profesional-panel').style.display = 'flex';
+                    document.getElementById('profesional-nombre').value = nombreFormateado;
+                    renderizarAgendaClinica();
+                    cambiarVista('profesional');
+                } else if (estadoApp.perfilSeleccionado === 'superadmin') {
+                    const todosLosBotones = ['btn-admin', 'btn-form', 'btn-profesional-panel', 'btn-soporte', 'btn-tutoriales', 'btn-configuracion'];
+                    todosLosBotones.forEach(id => {
+                        const btn = document.getElementById(id);
+                        if(btn) btn.style.display = 'flex';
+                    });
+                    cambiarVista('configuracion');
+                }
+            } else {
+                mostrarModalAlerta("Acceso Denegado", "Número de identificación o contraseña incorrectos.", "❌", true);
+            }
+        }
+
+        function cerrarSesion() {
+            estadoApp.usuarioAutenticado = false;
+            document.getElementById('btn-logout').style.display = 'none';
+            document.getElementById('nombre-admin').value = '';
+
+            const botonesPrivados = ['btn-admin', 'btn-form', 'btn-profesional-panel', 'btn-soporte', 'btn-tutoriales', 'btn-configuracion'];
+            botonesPrivados.forEach(id => {
+                const btn = document.getElementById(id);
+                if(btn) btn.style.display = 'none';
+            });
+
+            adaptarSalaDeEsperaTV();
+            cambiarVista('login');
+        }
+
+        function cambiarVista(nombreVista) {
+            const vistasPrivadas = ['admin', 'profesional', 'form', 'soporte', 'tutoriales', 'configuracion'];
+            
+            // Bloqueo de seguridad
+            if (vistasPrivadas.includes(nombreVista) && !estadoApp.usuarioAutenticado) {
+                estadoApp.destinoPendiente = nombreVista;
+                nombreVista = 'login';
+            }
+
+            // Apagar todas las vistas
+            const todasLasVistas = ['tv', 'admin', 'profesional', 'form', 'login', 'soporte', 'tutoriales', 'configuracion'];
+            todasLasVistas.forEach(v => {
+                document.getElementById('vista-' + v).style.display = 'none';
+                const boton = document.getElementById('btn-' + v);
+                if(boton) boton.classList.remove('activo');
+            });
+
+            // Ajustar fondo (Tema TV vs Tema Sistema)
+            const body = document.getElementById('body-main');
+            if (nombreVista === 'tv') { body.className = 'modo-tv'; } else { body.className = 'modo-admin'; }
+
+            // Encender vista requerida
+            document.getElementById('vista-' + nombreVista).style.display = 'flex';
+            
+            // Activar botón del menú
+            let botonParaActivar = nombreVista === 'login' ? estadoApp.destinoPendiente : nombreVista;
+            const botonActivoElement = document.getElementById('btn-' + botonParaActivar);
+            if(botonActivoElement) botonActivoElement.classList.add('activo');
+        }
+
+        function volverAtras() {
+            if (!estadoApp.usuarioAutenticado) { cambiarVista('login'); return; }
+            
+            if (estadoApp.perfilSeleccionado === 'admin') { cambiarVista('admin'); }
+            else if (estadoApp.perfilSeleccionado === 'profesional') { cambiarVista('profesional'); }
+            else if (estadoApp.perfilSeleccionado === 'superadmin') { cambiarVista('configuracion'); }
+        }
+
+        /* --------------------------------------------------------------------------
+           4. MÓDULO SMART TV Y LLAMADO DE TURNOS
+           -------------------------------------------------------------------------- */
+        function adaptarSalaDeEsperaTV() {
+            const colSome = document.getElementById('columna-some');
+            const colBox = document.getElementById('columna-box');
+            const gridSome = document.getElementById('contenedor-historial-some');
+            const gridBox = document.getElementById('contenedor-historial-box');
+
+            if (!estadoApp.usuarioAutenticado || estadoApp.perfilSeleccionado === 'superadmin') {
+                colSome.style.display = 'flex';
+                colBox.style.display = 'flex';
+                gridSome.style.gridTemplateColumns = '1fr 1fr';
+                gridBox.style.gridTemplateColumns = '1fr 1fr';
+            } else if (estadoApp.perfilSeleccionado === 'admin') {
+                colSome.style.display = 'flex';
+                colBox.style.display = 'none';
+                gridSome.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+            } else if (estadoApp.perfilSeleccionado === 'profesional') {
+                colSome.style.display = 'none';
+                colBox.style.display = 'flex';
+                gridBox.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+            }
+        }
+
+        function llamarTurnoSome(nombreSector, claseColor) {
+            const valorIngresado = document.getElementById('numero-paciente').value.trim();
+            const nombreAdmin = document.getElementById('nombre-admin').value;
+            
+            if (valorIngresado === "") { 
+                mostrarModalAlerta("Campo Vacío", "Por favor, ingresa el Nombre, Apellido o RUT del paciente.", "⚠️", true); 
+                return; 
+            }
+            
+            const pacienteEncontrado = buscarPacienteEnBase(valorIngresado);
+            let textoParaPantalla = valorIngresado;
+            
+            if (pacienteEncontrado) {
+                const sectorAsignado = pacienteEncontrado.sector.trim().toLowerCase();
+                const sectorBoton = nombreSector.trim().toLowerCase();
+                
+                if (sectorAsignado !== sectorBoton) {
+                    mostrarModalAlerta("Derivación Incorrecta", `El paciente ${pacienteEncontrado.nombre} pertenece al ${pacienteEncontrado.sector}. No puedes enviarlo al ${nombreSector}.`, "🛑", true);
+                    return;
+                }
+                textoParaPantalla = pacienteEncontrado.nombre;
+            }
+            
+            const adminActual = nombreAdmin.trim() === "" ? "Recepción" : nombreAdmin;
+            const nuevoTurno = { numero: textoParaPantalla, sector: nombreSector, claseCss: claseColor, llamadoPor: adminActual, perfil: 'admin', id: Math.random() };
+            
+            enviarTurnoAPantalla(nuevoTurno);
+            document.getElementById('numero-paciente').value = "";
+            document.getElementById('numero-paciente').focus();
+        }
+
+        function llamarPacienteBoxClinico(nombrePaciente, indexEnAgenda) {
+            const selectBox = document.getElementById('select-box');
+            const boxSeleccionado = selectBox.options[selectBox.selectedIndex].value;
+            const nombreProfesional = document.getElementById('profesional-nombre').value;
+            
+            // SOLUCIÓN: Se cambió claseCss: 'sector-lila' por claseCss: ''
+            const nuevoTurno = { numero: nombrePaciente, sector: boxSeleccionado, claseCss: '', llamadoPor: nombreProfesional, perfil: 'profesional', id: Math.random() };
+            enviarTurnoAPantalla(nuevoTurno);
+            
+            // Efecto visual en la agenda
+            const itemAgenda = document.getElementById(`paciente-item-${indexEnAgenda}`);
+            if(itemAgenda) {
+                itemAgenda.style.opacity = '0.5';
+                itemAgenda.style.borderLeft = '4px solid #43a047';
+            }
+        }
+
+        function enviarTurnoAPantalla(turnoNuevo) {
+            const displayTurno = document.getElementById('turno-display');
+            
+            // Mover turno actual al historial correspondiente
+            if (estadoTurnos.turnoActual && estadoTurnos.turnoActual.id !== turnoNuevo.id) {
+                if (estadoTurnos.turnoActual.perfil === 'profesional') {
+                    estadoTurnos.historialBox.unshift(estadoTurnos.turnoActual);
+                    if (estadoTurnos.historialBox.length > 4) estadoTurnos.historialBox.pop();
+                } else {
+                    estadoTurnos.historialSome.unshift(estadoTurnos.turnoActual);
+                    if (estadoTurnos.historialSome.length > 4) estadoTurnos.historialSome.pop();
+                }
+                renderizarHistoriales();
+            }
+
+            // Mostrar nuevo turno
+            document.getElementById('numero-turno').textContent = turnoNuevo.numero;
+            document.getElementById('nombre-sector').textContent = turnoNuevo.sector;
+            displayTurno.className = 'current-display ' + turnoNuevo.claseCss;
+            
+            displayTurno.classList.remove('animacion-nuevo-turno');
+            void displayTurno.offsetWidth; // Truco para reiniciar animación CSS
+            displayTurno.classList.add('animacion-nuevo-turno');
+            
+            estadoTurnos.turnoActual = turnoNuevo;
+
+            // Reproducir Voz
+            window.speechSynthesis.cancel();
+            let frase = `Atención paciente ${turnoNuevo.numero}, por favor dirigirse a ${turnoNuevo.sector}`;
+            let mensajeVoz = new SpeechSynthesisUtterance(frase);
+            mensajeVoz.lang = 'es-ES'; 
+            mensajeVoz.rate = 0.85;
+            window.speechSynthesis.speak(mensajeVoz);
+        }
+
+        function renderizarHistoriales() {
+            dibujarCuadriculaHistorial('contenedor-historial-some', estadoTurnos.historialSome, '#005b9f');
+            dibujarCuadriculaHistorial('contenedor-historial-box', estadoTurnos.historialBox, '#00897b');
+        }
+
+        function dibujarCuadriculaHistorial(contenedorId, arregloTurnos, colorAcento) {
+            const contenedor = document.getElementById(contenedorId);
+            let htmlContent = '';
+            for (let i = 0; i < 4; i++) {
+                if (arregloTurnos[i]) {
+                    const turno = arregloTurnos[i];
+                    const opacidad = i === 0 ? '1' : (1 - (i * 0.2)).toString();
+                    htmlContent += `
+                        <div class="history-card" style="opacity: ${opacidad}; border-color: ${i === 0 ? colorAcento : '#f0f2f5'};">
+                            <div class="history-card-turno" style="color: ${i === 0 ? colorAcento : '#333'};">${turno.numero}</div>
+                            <div class="history-card-sector" style="background-color: ${i === 0 ? colorAcento : '#888'};">
+                                ${turno.sector.replace("Sector ", "")}
+                            </div>
+                        </div>`;
+                } else {
+                    htmlContent += `<div class="history-card" style="opacity: 0.15; box-shadow: none;"><div class="history-card-turno">-</div><div class="history-card-sector">-</div></div>`;
+                }
+            }
+            contenedor.innerHTML = htmlContent;
+        }
+
+        /* --------------------------------------------------------------------------
+           5. MÓDULO EXCEL Y AGENDA CLÍNICA
+           -------------------------------------------------------------------------- */
+        function buscarPacienteEnBase(terminoBusqueda) {
+            const termino = terminoBusqueda.toLowerCase().trim();
+            for (const rut in baseDatosPacientes) {
+                const paciente = baseDatosPacientes[rut];
+                const nombrePaciente = paciente.nombre.toLowerCase();
+                if (rut.toLowerCase() === termino || nombrePaciente.includes(termino)) { return paciente; }
+            }
+            return null;
+        }
+
+        function leerExcel(event) {
+            const archivo = event.target.files[0];
+            if (!archivo) return;
+            const lector = new FileReader();
+            lector.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const hoja = workbook.Sheets[workbook.SheetNames[0]];
+                const pacientesJSON = XLSX.utils.sheet_to_json(hoja);
+                
+                baseDatosPacientes = {};
+                pacientesJSON.forEach(fila => {
+                    if(fila.RUT) {
+                        baseDatosPacientes[fila.RUT.toString().trim()] = { nombre: fila.Nombre || "Sin Nombre", sector: fila.Sector || "No Asignado" };
+                    }
+                });
+                
+                document.getElementById('estado-excel').style.display = 'block';
+                document.getElementById('total-pacientes').textContent = Object.keys(baseDatosPacientes).length;
+            };
+            lector.readAsArrayBuffer(archivo);
+        }
+
+        function renderizarAgendaClinica() {
+            const contenedor = document.getElementById('agenda-pacientes');
+            let htmlContent = '';
+            AGENDA_DEMO.forEach((paciente, index) => {
+                htmlContent += `
+                <div class="agenda-item" id="paciente-item-${index}">
+                    <div class="agenda-info">
+                        <span class="agenda-hora">⏰ ${paciente.hora} | <span class="agenda-tipo ${paciente.claseTipo}">${paciente.tipo}</span></span>
+                        <span class="agenda-nombre">${paciente.nombre}</span>
+                    </div>
+                    <div style="display: flex; gap: 5px;">
+                        <button class="btn-llamar-box" onclick="llamarPacienteBoxClinico('${paciente.nombre}', ${index})">📢 Llamar</button>
+                        <button class="btn-llamar-box" style="background: rgba(255,255,255,0.2); color: white;" onclick="llamarPacienteBoxClinico('${paciente.nombre}', ${index})" title="Volver a llamar">🔄</button>
+                    </div>
+                </div>`;
+            });
+            contenedor.innerHTML = htmlContent;
+        }
+
+        /* --------------------------------------------------------------------------
+           6. MÓDULO DE SEGURIDAD TI Y RECUPERACIÓN DE CLAVE
+           -------------------------------------------------------------------------- */
+        function solicitarRecuperacion() {
+            const numId = prompt("Ingresa tu Número de Identificación (RUT) registrado en el CESFAM:");
+            if (numId && DIRECTORIO_USUARIOS[numId]) {
+                if (!memoriaTI.solicitudesClave.includes(numId)) {
+                    memoriaTI.solicitudesClave.push(numId);
+                    renderizarSolicitudesEnPanelTI();
+                }
+                mostrarModalAlerta("Solicitud Enviada", "El departamento de informática (TI) ha recibido tu solicitud. Contacta al administrador para recibir tu nueva clave.", "✅", false);
+            } else if (numId) {
+                mostrarModalAlerta("Usuario no encontrado", "El número ingresado no existe en la base de datos del sistema.", "🔍", true);
+            }
+        }
+
+        function renderizarSolicitudesEnPanelTI() {
+            const contenedor = document.getElementById('lista-solicitudes');
+            if (memoriaTI.solicitudesClave.length === 0) {
+                contenedor.innerHTML = `<div style="background: rgba(0,0,0,0.1); padding: 15px; border-radius: 8px; color: white; text-align: center;">No hay solicitudes pendientes.</div>`;
+                return;
+            }
+            
+            let htmlContent = '';
+            memoriaTI.solicitudesClave.forEach(id => {
+                const user = DIRECTORIO_USUARIOS[id];
+                htmlContent += `
+                <div style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="color: white; font-weight: bold;">👤 ${user.nombre} <span style="font-weight: normal; opacity: 0.7; font-size: 0.85rem;">(ID: ${id})</span></div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="modern-btn" style="margin: 0; padding: 8px; font-size: 0.9rem;" onclick="verClaveUsuarioTI('${id}')">Ver Clave</button>
+                        <button class="modern-btn btn-verde" style="margin: 0; padding: 8px; font-size: 0.9rem;" onclick="cambiarClaveUsuarioTI('${id}')">Resetear</button>
+                        <button class="modern-btn btn-rojo" style="margin: 0; padding: 8px; font-size: 0.9rem;" onclick="descartarSolicitudTI('${id}')">Omitir</button>
+                    </div>
+                </div>`;
+            });
+            contenedor.innerHTML = htmlContent;
+        }
+
+        function verClaveUsuarioTI(id) {
+            alert(`Seguridad TI:\nLa contraseña actual de ${DIRECTORIO_USUARIOS[id].nombre} es:\n\n👉 ${DIRECTORIO_USUARIOS[id].clave}`);
+        }
+        
+        function cambiarClaveUsuarioTI(id) {
+            const nuevaClave = prompt(`Ingrese la nueva contraseña temporal para ${DIRECTORIO_USUARIOS[id].nombre}:`);
+            if (nuevaClave && nuevaClave.trim() !== "") {
+                DIRECTORIO_USUARIOS[id].clave = nuevaClave.trim();
+                alert("✅ Contraseña actualizada correctamente.");
+                descartarSolicitudTI(id);
+            }
+        }
+        
+        function descartarSolicitudTI(id) {
+            memoriaTI.solicitudesClave = memoriaTI.solicitudesClave.filter(req => req !== id);
+            renderizarSolicitudesEnPanelTI();
+        }
+
+        /* --------------------------------------------------------------------------
+           7. MODALES Y EVENTOS UI MENORES
+           -------------------------------------------------------------------------- */
+        function toggleClave() {
+            const input = document.getElementById('login-clave');
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        function mostrarModalAlerta(titulo, mensaje, icono, esError = false) {
+            document.getElementById('modal-titulo').textContent = titulo;
+            document.getElementById('modal-mensaje').textContent = mensaje;
+            document.getElementById('modal-icono').textContent = icono;
+            
+            const modal = document.getElementById('custom-modal');
+            const caja = document.getElementById('modal-box');
+            
+            modal.classList.add('activo');
+            
+            if(esError) {
+                caja.classList.remove('shake-animation');
+                void caja.offsetWidth;
+                caja.classList.add('shake-animation');
+            }
+        }
+
+        function cerrarModal() {
+            document.getElementById('custom-modal').classList.remove('activo');
+        }
+    </script>
+</body>
+</html>
